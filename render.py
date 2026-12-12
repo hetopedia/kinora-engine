@@ -21,17 +21,11 @@ import wave
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-import arabic_reshaper
-from bidi.algorithm import get_display
 
 W, H, FPS = 1920, 1080, 30
 SR = 48000
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONT_DIR = os.path.join(HERE, "fonts")
-
-
-def ar(text: str) -> str:
-    return get_display(arabic_reshaper.reshape(text))
 
 
 def font(name: str, size: int) -> ImageFont.FreeTypeFont:
