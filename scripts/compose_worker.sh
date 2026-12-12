@@ -9,7 +9,9 @@ GH_TOKEN="${GH_TOKEN:?GH_TOKEN missing}"
 REPO="${REPO:-hetopedia/kinora-engine}"
 BUDGET="${BUDGET_SECONDS:-1500}"          # stop claiming new jobs after this
 JOB_LIMIT="${JOB_LIMIT:-3}"               # jobs per run
-ENGINE="$(cd "$(dirname "$0")/.." && pwd)/engine"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ENGINE="${ENGINE:-$ROOT}"
+[ -d "$ROOT/engine" ] && ENGINE="$ROOT/engine"
 START=$(date +%s)
 DONE=0
 
