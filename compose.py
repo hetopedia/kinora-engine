@@ -168,18 +168,16 @@ def prepare(prompt, outdir, voice="male", recording=None, lines=None, captions=F
     h = int(hashlib.sha1(prompt.encode()).hexdigest(), 16)
     theme, scores = pick_theme(prompt)
     log("theme:", theme, {k: round(v, 1) for k, v in scores.items() if v})
-    lines = lines or [l.format(p=prompt) for l in SCRIPTS[h % len(SCRIPTS)]]
-    # never show the same still twice: merge lines until they fit the theme's shots
-    n_avail = len([f for f in BANK["themes"][theme]["shots"]
-                   if os.path.exists(os.path.join(HERE, "bank", f))])
-    if len(lines) > n_avail:
-        keep = []
-        step = len(lines) / n_avail
-        for i in range(n_avail):
-            chunk = lines[int(i * step):max(int(i * step) + 1, int((i + 1) * step))]
-            keep.append(" ".join(chunk))
-        lines = keep
-    log("script:", " | ".join(lines))
+    target = max(15, min(180, int(seconds or 30)))
+    if not lines:
+        # نجمع نص أطول شوية من المطلوب، وبعدين نختار منه لحد ما نوصل للمدة
+        pool, i = [], 0
+        while len(pool) < 26:
+            v = SCRIPTS[(h + i) % len(SCRIPTS)]
+            for l in v:
+                pool.append(l.format(p=prompt))
+            i += 1
+        lines = pool
 
     if voice == "recording":
         if not recording or not os.path.exists(recording):
@@ -204,10 +202,24 @@ def prepare(prompt, outdir, voice="male", recording=None, lines=None, captions=F
         cuts = [(0.8 + i * per, 0.8 + (i + 1) * per) for i in range(n_scenes)]
         ndur = cuts[-1][1]
     else:
-        parts = [os.path.join(outdir, f"line{i}.wav") for i in range(len(lines))]
-        say_batch([{"text": l, "voice": ARZ_VOICES.get(voice, "arzcs_male"), "out": parts[i]}
-                   for i, l in enumerate(lines)])
-        narr = concat_audio(parts, 0.55, os.path.join(outdir, "narration.wav"))
+        # نولّد مجموعة سطور مرة واحدة (عملية واحدة للموديل)، وبعدين نختار اللي يوصل للمدة
+        pool_n = min(len(lines), 26)
+        pool_files = [os.path.join(outdir, f"line{i}.wav") for i in range(pool_n)]
+        say_batch([{"text": lines[i], "voice": ARZ_VOICES.get(voice, "arzcs_male"), "out": pool_files[i]}
+                   for i in range(pool_n)])
+        durs = [probe_duration(f) for f in pool_files]
+        GAP = 0.55
+        parts, chosen, acc = [], [], 0.0
+        for i in range(pool_n):
+            if acc >= target - 1.2:
+                break
+            if chosen and acc + durs[i] + GAP > target + 1.0:
+                break
+            chosen.append(i)
+            parts.append(pool_files[i])
+            acc += durs[i] + GAP
+        lines = [lines[i] for i in chosen]
+        narr = concat_audio(parts, GAP, os.path.join(outdir, "narration.wav"))
         ndur = probe_duration(narr)
         # one scene per line, cut at the gap between lines
         cuts, t = [], 0.0
@@ -224,7 +236,7 @@ def prepare(prompt, outdir, voice="male", recording=None, lines=None, captions=F
         raise SystemExit("shot bank missing images for " + theme)
     log("shots:", [os.path.basename(i) for i in images])
 
-    lead, tail = 0.7, 2.4
+    lead, tail = 0.7, 1.2
     moves = ["in", "left", "in", "right", "out", "in", "left", "out"]
     scenes = []
     for i, (s, e) in enumerate(cuts):

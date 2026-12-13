@@ -111,10 +111,12 @@ def pass_b(job):
         filt.append("[na]asplit=2[n1][n2]")
         filt.append("[ma0][n1]sidechaincompress=threshold=0.05:ratio=6:attack=25:release=420[ma]")
         filt.append(f"[n2][ma]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0,"
+                    f"apad,atrim=0:{total:.3f},"
                     f"afade=t=out:st={total - 1.2:.2f}:d=1.2,loudnorm=I=-16:TP=-1.5:LRA=11[aout]")
     else:
         inputs += ["-i", music]
         filt.append(f"[{ni}:a]aresample=48000,aformat=channel_layouts=stereo,volume={mgain},"
+                    f"apad,atrim=0:{total:.3f},"
                     f"afade=t=out:st={total - 1.6:.2f}:d=1.6,loudnorm=I=-18:TP=-1.5:LRA=11[aout]")
 
     out = job["out"]
