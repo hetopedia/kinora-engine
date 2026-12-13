@@ -52,6 +52,16 @@ def log(*a):
 
 
 # ------------------------------------------------------------------ themes
+def short_title(prompt, limit=30):
+    """عنوان قصير عند حد كلمة، مش نص مقطوع في النص"""
+    words, out = prompt.strip().split(), []
+    for w in words:
+        if len(" ".join(out + [w])) > limit:
+            break
+        out.append(w)
+    return " ".join(out) if out else prompt[:limit]
+
+
 def pick_theme(prompt):
     """Score every theme by keyword hits; fall back to the default theme."""
     text = prompt.lower()
@@ -240,7 +250,7 @@ def prepare(prompt, outdir, voice="male", recording=None, lines=None, captions=F
         "workdir": os.path.join(outdir, "work"),
         "narration": narr,
         "scenes": scenes,
-        "title": {"text": prompt.strip()[:34], "at": 0.4, "until": max(1.8, scenes[0]["end"] - 0.3)},
+        "title": {"text": short_title(prompt), "at": 0.4, "until": max(1.8, scenes[0]["end"] - 0.3)},
         "end": {"text": "بكرة بيبدأ من هنا", "brand": "Kinora",
                 "at": round(total - 3.9, 3), "until": round(total - 0.2, 3)},
         "music": {"gain": 0.20 if narr else 0.34},

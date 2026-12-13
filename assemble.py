@@ -69,7 +69,7 @@ def pass_b(job):
         inputs += ["-loop", "1", "-i", os.path.join(work, "title.png")]
         st, en = title["at"], title["until"]
         fade = min(0.7, (en - st) / 3)
-        filt.append(f"[{idx}:v]format=rgba,fade=t=in:st=0:d={fade:.2f}:alpha=1,"
+        filt.append(f"[{idx}:v]scale={q(job)[0]}:{q(job)[1]},format=rgba,fade=t=in:st=0:d={fade:.2f}:alpha=1,"
                     f"fade=t=out:st={en - st - fade:.2f}:d={fade:.2f}:alpha=1,"
                     f"trim=duration={en - st:.2f},setpts=PTS-STARTPTS+{st}/TB[t{idx}]")
         filt.append(f"{ov}[t{idx}]overlay=0:0:enable='between(t,{st},{en})'[vx{idx}]")
@@ -79,7 +79,7 @@ def pass_b(job):
         inputs += ["-loop", "1", "-i", os.path.join(work, "end.png")]
         st, en = end["at"], end["until"]
         fade = min(0.8, (en - st) / 3)
-        filt.append(f"[{idx}:v]format=rgba,fade=t=in:st=0:d={fade:.2f}:alpha=1,"
+        filt.append(f"[{idx}:v]scale={q(job)[0]}:{q(job)[1]},format=rgba,fade=t=in:st=0:d={fade:.2f}:alpha=1,"
                     f"fade=t=out:st={en - st - fade:.2f}:d={fade:.2f}:alpha=1,"
                     f"trim=duration={en - st:.2f},setpts=PTS-STARTPTS+{st}/TB[t{idx}]")
         filt.append(f"{ov}[t{idx}]overlay=0:0:enable='between(t,{st},{en})'[vx{idx}]")
@@ -92,7 +92,7 @@ def pass_b(job):
         inputs += ["-loop", "1", "-i", png]
         st, en = cap["start"], cap["end"]
         fade = min(0.35, (en - st) / 4)
-        filt.append(f"[{idx}:v]format=rgba,fade=t=in:st=0:d={fade:.2f}:alpha=1,"
+        filt.append(f"[{idx}:v]scale={q(job)[0]}:{q(job)[1]},format=rgba,fade=t=in:st=0:d={fade:.2f}:alpha=1,"
                     f"fade=t=out:st={en - st - fade:.2f}:d={fade:.2f}:alpha=1,"
                     f"trim=duration={en - st:.2f},setpts=PTS-STARTPTS+{st}/TB[c{idx}]")
         filt.append(f"{ov}[c{idx}]overlay=0:0:enable='between(t,{st},{en})'[vx{idx}]")
