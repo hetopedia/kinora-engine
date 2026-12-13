@@ -120,7 +120,12 @@ def _post_json(url, payload, timeout=120):
         return json.loads(r.read().decode())
 
 
-def generated_shots(prompt, outdir, n):
+def still_dims(quality):
+    """أبعاد الصورة المولّدة حسب الجودة — مربّعات 512 بتحدد التكلفة"""
+    return {"480p": (1024, 576), "720p": (1280, 720), "1080p": (1536, 864)}.get(quality, (1024, 576))
+
+
+def generated_shots(prompt, outdir, n, quality="720p"):
     """توليد أول n لقطة من الوصف نفسه. بترجع (paths, reason) — reason فاضي لو تمام."""
     if not IMAGE_API or not IMAGE_KEY:
         return [], "not_configured"
@@ -131,7 +136,9 @@ def generated_shots(prompt, outdir, n):
     for i in range(want):
         q = "%s, %s" % (prompt, SCENE_CUES[i % len(SCENE_CUES)])
         try:
-            out = _post_json(IMAGE_API + "/api/internal/image", {"prompt": q, "steps": 4})
+            w, h = still_dims(quality)
+            out = _post_json(IMAGE_API + "/api/internal/image",
+                             {"prompt": q, "steps": 4, "width": w, "height": h})
         except Exception as e:  # noqa: BLE001
             body = ""
             try:
@@ -155,9 +162,9 @@ def generated_shots(prompt, outdir, n):
     return paths, ""
 
 
-def stills_for(prompt, outdir, theme, n):
+def stills_for(prompt, outdir, theme, n, quality="720p"):
     """لقطات الفيديو: من الوصف الأول، وبنك اللقطات بس كـ fallback."""
-    gen, reason = generated_shots(prompt, outdir, n)
+    gen, reason = generated_shots(prompt, outdir, n, quality)
     bank = shots_for(theme, n)
     images = list(gen[:n])
     while len(images) < n and bank:
@@ -310,7 +317,7 @@ def prepare(prompt, outdir, voice="male", recording=None, lines=None, captions=F
 
     log("narration", round(ndur, 2), "scenes", n_scenes)
 
-    images = stills_for(prompt, outdir, theme, n_scenes)
+    images = stills_for(prompt, outdir, theme, n_scenes, quality)
     if len(images) < n_scenes:
         raise SystemExit("shot bank missing images for " + theme)
     log("shots:", [os.path.basename(i) for i in images])
