@@ -60,7 +60,7 @@ while :; do
     ARGS+=(--recording "$WORK/recording.wav")
   fi
 
-  OUT=$(cd "$ENGINE" && KINORA_TTS_DIR="${KINORA_TTS_DIR:-/tmp/tts/kinora-egyptian-tts}" python3 compose.py "${ARGS[@]}" 2>&1)
+  OUT=$(cd "$ENGINE" && KINORA_TTS_DIR="${KINORA_TTS_DIR:-/tmp/tts/kinora-egyptian-tts}" KINORA_IMAGE_API="${KINORA_IMAGE_API:-$API}" KINORA_IMAGE_KEY="${KINORA_IMAGE_KEY:-$KEY}" KINORA_STILLS_MAX="${KINORA_STILLS_MAX:-6}" python3 compose.py "${ARGS[@]}" 2>&1)
   echo "$OUT" | tail -20
   DIR=$(printf '%s' "$OUT" | sed -n 's/^DIR //p' | tail -1)
   if [ -z "$DIR" ]; then

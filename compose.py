@@ -11,6 +11,7 @@ usage:
   compose.py clips   <DIR>
   compose.py finish  <DIR>
 """
+import base64
 import hashlib
 import json
 import os
@@ -88,6 +89,84 @@ def shots_for(theme, n):
     for i in range(n):
         out.append(shots[i % len(shots)])
     return out
+
+
+
+# ------------------------------------------------------- prompt stills (Workers AI)
+IMAGE_API = os.environ.get("KINORA_IMAGE_API", "").rstrip("/")
+IMAGE_KEY = os.environ.get("KINORA_IMAGE_KEY", "")
+STILLS_MAX = int(os.environ.get("KINORA_STILLS_MAX", "6") or 6)
+
+# لقطات مقترحة لكل مشهد، عشان كل صورة تخدم السطر اللي بتتقال
+SCENE_CUES = [
+    "wide establishing shot, cinematic lighting, 35mm film look",
+    "close detail shot, shallow depth of field, warm light",
+    "aerial view, golden hour, soft haze",
+    "low angle shot, dramatic sky, film grain",
+    "medium shot of the place, evening light, quiet mood",
+    "detail of texture and light, muted color grade",
+    "wide landscape, long shadows, cinematic still",
+    "intimate corner of the scene, soft window light",
+]
+
+
+def _post_json(url, payload, timeout=120):
+    import urllib.request
+    req = urllib.request.Request(url, data=json.dumps(payload).encode(),
+                                 headers={"content-type": "application/json",
+                                          "user-agent": "kinora-engine/1.0",
+                                          "x-relay-key": IMAGE_KEY})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode())
+
+
+def generated_shots(prompt, outdir, n):
+    """توليد أول n لقطة من الوصف نفسه. بترجع (paths, reason) — reason فاضي لو تمام."""
+    if not IMAGE_API or not IMAGE_KEY:
+        return [], "not_configured"
+    if STILLS_MAX <= 0:
+        return [], "disabled"
+    want = min(int(n), STILLS_MAX)
+    paths = []
+    for i in range(want):
+        q = "%s, %s" % (prompt, SCENE_CUES[i % len(SCENE_CUES)])
+        try:
+            out = _post_json(IMAGE_API + "/api/internal/image", {"prompt": q, "steps": 4})
+        except Exception as e:  # noqa: BLE001
+            body = ""
+            try:
+                body = e.read().decode()[:200]
+            except Exception:
+                pass
+            log("  image", i, "failed:", str(e)[:80], body)
+            quota_hit = ("quota_exhausted" in body or "4006" in body
+                         or "daily free allocation" in body or " 429" in " " + str(e))
+            reason = "quota" if quota_hit else "error"
+            return paths, reason
+        b64 = out.get("image")
+        if not b64:
+            log("  image", i, "no image in response")
+            return paths, "error"
+        path = os.path.join(outdir, "gen%d.jpg" % i)
+        with open(path, "wb") as f:
+            f.write(base64.b64decode(b64))
+        paths.append(path)
+        log("  image", i, "ok", os.path.getsize(path), "bytes")
+    return paths, ""
+
+
+def stills_for(prompt, outdir, theme, n):
+    """لقطات الفيديو: من الوصف الأول، وبنك اللقطات بس كـ fallback."""
+    gen, reason = generated_shots(prompt, outdir, n)
+    bank = shots_for(theme, n)
+    images = list(gen[:n])
+    while len(images) < n and bank:
+        images.append(bank[len(images) % len(bank)])
+    status = {"generated": len(gen), "bank": n - len(gen), "reason": reason or "ok"}
+    with open(os.path.join(outdir, "images.json"), "w", encoding="utf-8") as f:
+        json.dump(status, f)
+    log("IMAGES gen=%d bank=%d reason=%s" % (status["generated"], status["bank"], status["reason"]))
+    return images
 
 
 # ------------------------------------------------------------------ audio
@@ -231,7 +310,7 @@ def prepare(prompt, outdir, voice="male", recording=None, lines=None, captions=F
 
     log("narration", round(ndur, 2), "scenes", n_scenes)
 
-    images = shots_for(theme, n_scenes)
+    images = stills_for(prompt, outdir, theme, n_scenes)
     if len(images) < n_scenes:
         raise SystemExit("shot bank missing images for " + theme)
     log("shots:", [os.path.basename(i) for i in images])
